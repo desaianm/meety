@@ -18,6 +18,8 @@ struct Cli {
 enum Command {
     /// Run the native menu bar app; does not start recording automatically.
     App,
+    #[command(hide = true)]
+    NanoWorker { id: String },
     /// Start recording through the running app.
     Start {
         #[arg(long)]
@@ -90,7 +92,7 @@ enum Command {
 #[derive(Subcommand)]
 enum ModelAction {
     Install {
-        #[arg(value_enum, default_value = "medium")]
+        #[arg(value_enum, default_value_t = model::Choice::default())]
         model: model::Choice,
     },
     Use {
@@ -99,7 +101,7 @@ enum ModelAction {
     },
     Info,
     Manifest {
-        #[arg(value_enum, default_value = "medium")]
+        #[arg(value_enum, default_value_t = model::Choice::default())]
         model: model::Choice,
     },
 }
@@ -122,6 +124,7 @@ pub fn run() -> Result<()> {
     let p = Paths::new(cli.data_dir)?;
     match cli.command.unwrap_or(Command::App) {
         Command::App => app::run(p)?,
+        Command::NanoWorker { id } => print_json(&transcribe::nano_worker(&p, &p.resolve(&id)?)?)?,
         Command::Start { title } => print_json(&app::request(
             &p,
             serde_json::json!({"op":"start","title":title}),
@@ -182,7 +185,7 @@ pub fn run() -> Result<()> {
             ModelAction::Info => {
                 let c = model::selected(&p);
                 print_json(
-                    &serde_json::json!({"model":c,"ready":model::ready(&p,c),"path":model::path(&p,c)}),
+                    &serde_json::json!({"model":c,"ready":model::ready(&p,c),"fallback":model::fallback(&p,c),"path":model::path(&p,c)}),
                 )?;
             }
             ModelAction::Manifest { model: choice } => println!("{}", model::dependencies(choice)?),
@@ -205,7 +208,7 @@ pub fn run() -> Result<()> {
                 .and_then(|s| s["microphone_permission"].as_str())
                 .unwrap_or("app_not_running");
             print_json(
-                &serde_json::json!({"version":env!("CARGO_PKG_VERSION"),"data_directory":p.root,"database":p.db_path(),"model":choice,"model_ready":model::ready(&p,choice),"app_running":app_status.is_some(),"microphone_permission":microphone_permission,"permissions":"Start Recording requests Microphone and System Audio Recording. macOS 14.2+ required.","storage":"Local SQLite, Markdown, and retained WAV. No cloud or expiration."}),
+                &serde_json::json!({"version":env!("CARGO_PKG_VERSION"),"data_directory":p.root,"database":p.db_path(),"model":choice,"model_ready":model::ready(&p,choice),"fallback":model::fallback(&p,choice),"app_running":app_status.is_some(),"microphone_permission":microphone_permission,"permissions":"Start Recording requests Microphone and System Audio Recording. macOS 14.2+ required.","storage":"Local SQLite, Markdown, and retained WAV. No cloud or expiration."}),
             )?;
         }
         Command::AgentSetup => {

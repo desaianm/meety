@@ -1808,6 +1808,7 @@ dependencies = [
  "tao",
  "tempfile",
  "tokio",
+ "transcribe-cpp",
  "tray-icon",
  "uuid",
  "wry",
@@ -3300,6 +3301,31 @@ checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
 dependencies = [
  "once_cell",
 ]
+
+[[package]]
+name = "transcribe-cpp"
+version = "0.6.0"
+source = "git+https://github.com/handy-computer/transcribe.cpp?rev=fcdf11ce393741db1bf7a84c9d3b6d74c6684866#fcdf11ce393741db1bf7a84c9d3b6d74c6684866"
+dependencies = [
+ "log",
+ "thiserror 2.0.21",
+ "transcribe-cpp-sys",
+ "transcribe-cpp-types",
+]
+
+[[package]]
+name = "transcribe-cpp-sys"
+version = "0.6.0"
+source = "git+https://github.com/handy-computer/transcribe.cpp?rev=fcdf11ce393741db1bf7a84c9d3b6d74c6684866#fcdf11ce393741db1bf7a84c9d3b6d74c6684866"
+dependencies = [
+ "cmake",
+ "serde_json",
+]
+
+[[package]]
+name = "transcribe-cpp-types"
+version = "0.6.0"
+source = "git+https://github.com/handy-computer/transcribe.cpp?rev=fcdf11ce393741db1bf7a84c9d3b6d74c6684866#fcdf11ce393741db1bf7a84c9d3b6d74c6684866"
 
 [[package]]
 name = "tray-icon"

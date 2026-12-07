@@ -8,8 +8,8 @@ The desktop app and CLI currently retain their original names, **Meetlocal** and
 
 - Native macOS menu bar controls and a meeting library.
 - Manual recording of microphone and system audio through Core Audio.
-- Offline English transcription with quantized Moonshine Medium Streaming or Small Streaming.
-- Private vocabulary and meeting-context hints for names, products and specialist terms.
+- Offline English transcription with Cohere Transcribe 2 Nano Q8 and Moonshine Medium or Small as fallback.
+- Private Moonshine vocabulary and meeting-context hints for names, products and specialist terms.
 - Automatically saved notes, timestamped transcripts, search, and Markdown export.
 - Automatic local titles after transcription, while preserving titles you edit.
 - One-click copying of the full transcript with timestamps and speaker labels.
@@ -24,7 +24,7 @@ Call detection indicates a possible call, not a guaranteed meeting: dictation an
 
 ## Build and install
 
-Requires an Apple silicon Mac running macOS 14.2 or later, Rust 1.91 or later, and Xcode Command Line Tools. Python 3 is used for packaging, and Swift for signing setup and the optional on-device title helper. The installed app has no Python or Node runtime dependency.
+Requires an Apple silicon Mac running macOS 14.2 or later, Rust 1.91 or later, CMake, and Xcode Command Line Tools. Python 3 is used for packaging, and Swift for signing setup and the optional on-device title helper. The installed app has no Python or Node runtime dependency.
 
 ```sh
 git clone https://github.com/desaianm/meety.git
@@ -36,12 +36,13 @@ ditto dist/Meetlocal.app /Applications/Meetlocal.app
 mkdir -p "$HOME/.local/bin"
 ln -sfn /Applications/Meetlocal.app/Contents/MacOS/meetlocal "$HOME/.local/bin/meetlocal"
 meetlocal model install medium
+meetlocal model install nano
 open /Applications/Meetlocal.app
 ```
 
 Add `$HOME/.local/bin` to your shell's `PATH` if necessary. Quit an existing installation before replacing its app bundle.
 
-The build downloads the pinned Moonshine native runtime. Model installation downloads weights from the official Moonshine CDN and checks their sizes and manifest CRC32C values where supplied. Recording, transcription, search and export work offline once the model is installed.
+The build compiles a pinned [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) revision with Metal and downloads the pinned Moonshine native runtime. Model installation verifies the [Nano Q8 weights](https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf) (528 MB) using SHA-256. Moonshine downloads use its official CDN and check sizes and CRC32C values where supplied. Recording, transcription, search and export work offline once the model is installed.
 
 ### Persistent audio permissions
 
@@ -70,7 +71,7 @@ Use headphones to reduce microphone echo. Keep the laptop lid open when using th
 
 ## Vocabulary and meeting context
 
-Open **Vocabulary & context** in the library sidebar. Add a short list of names,
+These hints apply to Moonshine, including automatic fallback. Nano supports English verbatim transcription without custom hints. Open **Vocabulary & context** in the library sidebar. Add a short list of names,
 products or specialist terms, one per line or separated by commas. The list is
 private to this Mac, editable, and starts empty. Duplicate terms are ignored;
 up to 64 terms of 100 characters each are accepted. Spelling and capitalization
@@ -127,10 +128,13 @@ Models load only during transcription and unload afterward. Audio is written and
 meetlocal model install small
 meetlocal model use small
 meetlocal model use medium
+meetlocal model use nano
 meetlocal model info
 ```
 
-Medium is the default English model; Small offers a lower-memory alternative. See the [Moonshine model documentation](https://moonshine-voice.readthedocs.io/en/latest/models/available-models/) for model details.
+Nano is the default. Existing installations keep their saved selection. Run `meetlocal model install nano` to download, verify and select Nano, or use the menu bar. The menu also lets you download and select either Moonshine model.
+
+If Nano is missing, fails verification or cannot transcribe, Meety retries the full recording with installed Moonshine Medium, or Small if only Small is installed. The next meeting tries Nano again. Install a Moonshine model before selecting Nano to enable offline fallback. Manual Moonshine selections persist across launches.
 
 ## Claude Code and Codex
 
