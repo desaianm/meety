@@ -213,9 +213,9 @@ pub fn run(p: Paths) -> Result<()> {
     let latest = MenuItem::new("Open Latest Transcript", true, None);
     let archive = MenuItem::new("Open Local Archive", true, None);
     let permissions = MenuItem::new("Audio Permissions…", true, None);
-    let download = MenuItem::new("Download English Model", true, None);
-    let small = MenuItem::new("Use Small Model · Less Memory", true, None);
-    let medium = MenuItem::new("Use Medium Model · Better Accuracy", true, None);
+    let nano = MenuItem::new("Use Cohere Nano", true, None);
+    let medium = MenuItem::new("Use Moonshine Medium", true, None);
+    let small = MenuItem::new("Use Moonshine Small", true, None);
     let guide = MenuItem::new("CLI & Agent Setup…", true, None);
     let quit = MenuItem::new(
         "Quit Meetlocal",
@@ -248,9 +248,9 @@ pub fn run(p: Paths) -> Result<()> {
         &latest,
         &archive,
         &PredefinedMenuItem::separator(),
-        &download,
-        &small,
+        &nano,
         &medium,
+        &small,
         &permissions,
         &guide,
         &PredefinedMenuItem::separator(),
@@ -302,15 +302,16 @@ pub fn run(p: Paths) -> Result<()> {
                     let file=p.root.join("Agent Setup.txt");
                     let text=format!("Meetlocal — local English meeting transcripts\n\nOpen this app, then click Start Recording. Grant Microphone and Screen & System Audio Recording permission in macOS. Use headphones to avoid microphone echo. Stop Recording transcribes locally.\n\nCLI:\nmeetlocal list\nmeetlocal get latest\nmeetlocal search \"roadmap\"\nmeetlocal agent-setup\n\nRead-only MCP executable:\n{} mcp\n\nAudio and transcripts remain on this Mac. Asking a cloud agent to read a transcript sends the returned text to that agent's provider.\n\nStorage: {}\n",executable.display(),p.root.display());
                     let _=crate::store::atomic_write(&file,text.as_bytes());let _=Command::new("/usr/bin/open").arg(file).spawn();
-                }else if event.id==small.id()||event.id==medium.id(){
-                    let choice=if event.id==small.id(){model::Choice::Small}else{model::Choice::Medium};
-                    if snapshot.active.is_none()&&!snapshot.transcribing&&!downloading {
-                        if model::ready(&p,choice){if let Err(e)=model::select(&p,choice){state.lock().unwrap().error=Some(e.to_string());}}
-                        else{state.lock().unwrap().error=Some(format!("Install first: meetlocal model install {}",choice.name()));}
+                }else if event.id==nano.id()||event.id==small.id()||event.id==medium.id(){
+                    let choice=if event.id==nano.id(){model::Choice::Nano}else if event.id==small.id(){model::Choice::Small}else{model::Choice::Medium};
+                    if !snapshot.preparing&&snapshot.active.is_none()&&!snapshot.transcribing&&!downloading {
+                        if model::ready(&p,choice){
+                            state.lock().unwrap().error=model::select(&p,choice).err().map(|e|e.to_string());
+                        }else{
+                            downloading=true;let p=p.clone();let done=download_done.clone();
+                            std::thread::spawn(move||{let r=model::install(&p,choice).map_err(|e|format!("{e:#}"));let _=done.send(r);});
+                        }
                     }
-                }else if event.id==download.id()&&!downloading&&!snapshot.transcribing&&snapshot.active.is_none(){
-                    downloading=true;let p=p.clone();let done=download_done.clone();
-                    std::thread::spawn(move||{let r=model::install(&p,model::selected(&p)).map_err(|e|format!("{e:#}"));let _=done.send(r);});
                 }else if event.id==quit.id(){
                     if snapshot.active.is_some(){state.lock().unwrap().error=Some("Stop Recording before quitting".into());}else if snapshot.preparing{state.lock().unwrap().error=Some("Wait for audio startup or its timeout before quitting".into());}
                     else if snapshot.transcribing||downloading{state.lock().unwrap().error=Some("Wait for transcription or download before quitting".into());}
@@ -334,7 +335,11 @@ pub fn run(p: Paths) -> Result<()> {
         call_hint.set_enabled(possible_call);call_ignore.set_enabled(possible_call);call_detection_toggle.set_checked(snapshot.call_detection.enabled);
         let text=if downloading{"Downloading English model…".into()}else if snapshot.preparing{"Starting audio… Check macOS permissions".into()}else if snapshot.active.is_some(){format!("Recording · {:02}:{:02}",snapshot.elapsed/60,snapshot.elapsed%60)}else if snapshot.transcribing{"Transcribing locally…".into()}else if let Some(error)=&snapshot.error{format!("Error · {}",error.chars().take(100).collect::<String>())}else if possible_call{"Possible call detected · Choose Start recording or Ignore".into()}else{format!("Ready · English · {}",choice.name())};
         status.set_text(&text);toggle.set_text(if snapshot.active.is_some(){"Stop & Transcribe"}else{"Start Recording"});toggle.set_enabled(!snapshot.preparing&&!snapshot.transcribing&&!downloading);
-        download.set_enabled(!downloading&&!snapshot.transcribing&&snapshot.active.is_none());
+        for (item,model,label) in [(&nano,model::Choice::Nano,"Cohere Nano"),(&medium,model::Choice::Medium,"Moonshine Medium"),(&small,model::Choice::Small,"Moonshine Small")] {
+            let action=if model::ready(&p,model){"Use"}else{"Download & Use"};
+            item.set_text(format!("{action} {label}"));
+            item.set_enabled(!downloading&&!snapshot.preparing&&!snapshot.transcribing&&snapshot.active.is_none());
+        }
         if let Some(tray)=&tray{
             let _=tray.set_tooltip(Some(&text));
             if snapshot.active.is_some(){let _=tray.set_icon(Some(icon(true)));}else{let _=tray.set_icon_templated(Some(icon(false)));}
@@ -388,7 +393,11 @@ fn ui_request(
             update_detection(state, detection, |d| Ok(d.dismiss()))?;
             Ok(state.lock().unwrap().json())
         }
-        "status" => Ok(state.lock().unwrap().json()),
+        "status" => {
+            let mut status = state.lock().unwrap().json();
+            status["model"] = json!(model::selected(p));
+            Ok(status)
+        }
         "copy_transcript" => {
             let transcript = p.get(message["id"].as_str().context("Missing meeting id")?)?;
             crate::clipboard::copy_transcript(&transcript.segments)?;
@@ -467,7 +476,7 @@ fn worker(
                                 bail!("Wait for transcription to finish");
                             }
                             let choice = model::selected(&p);
-                            if !model::ready(&p, choice) {
+                            if !model::available(&p, choice) {
                                 bail!("Download English model before recording");
                             }
                             // A user starting from the toolbar, CLI or menu has

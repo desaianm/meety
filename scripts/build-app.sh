@@ -10,6 +10,15 @@ cp "$target_root/release/meetlocal" "$app/Contents/MacOS/meetlocal"
 cp packaging/Info.plist "$app/Contents/Info.plist"
 cp packaging/Meetlocal.icns "$app/Contents/Resources/Meetlocal.icns"
 cp LICENSE "$app/Contents/Resources/LICENSE"
+# Bundle the notices from the exact native runtime Cargo resolved.
+cargo metadata --locked --offline --format-version=1 --filter-platform aarch64-apple-darwin | python3 -c '
+import json, sys
+from pathlib import Path
+crate = next(p for p in json.load(sys.stdin)["packages"] if p["name"] == "transcribe-cpp-sys")
+root = Path(crate["manifest_path"]).parent
+for name in ["LICENSE", "THIRD-PARTY-LICENSES.md"]:
+    print((root / name).read_text())
+' > "$app/Contents/Resources/transcribe-licenses.txt"
 cp README.md "$app/Contents/Resources/README.md"
 # FoundationModels is an optional OS-provided on-device language model. The
 # helper weak-links it and checks macOS/model availability at runtime. Rust
