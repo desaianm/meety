@@ -7,6 +7,7 @@ source scripts/release-env.sh
 version="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' packaging/Info.plist)"
 image="Meety-$version-apple-silicon.dmg"
 stage="$(mktemp -d "$PWD/dist/.image.XXXXXX")"
+chmod 755 "$stage"
 trap 'rm -rf "$stage"' EXIT
 for name in "Meetlocal.app" "Meety Dictate.app"; do
     app="$stage/$name"

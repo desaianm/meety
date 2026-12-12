@@ -38,7 +38,7 @@ Call detection indicates a possible call, not a guaranteed meeting: dictation an
 
 ## Build and install
 
-Requires an Apple silicon Mac running macOS 14.2 or later, Rust 1.91 or later, CMake, and Xcode Command Line Tools. Python 3 is used for packaging, and Swift for signing setup and the optional on-device title helper. The installed app has no Python or Node runtime dependency.
+Requires an Apple silicon Mac running macOS 14.2 or later, Rust 1.91 or later, CMake, and full Xcode with its command line tools selected. Python 3 is used for packaging, and Swift for signing setup and the optional on-device title helper. The installed app has no Python or Node runtime dependency.
 
 ```sh
 git clone --branch v0.2.0 https://github.com/desaianm/meety.git

@@ -9,6 +9,7 @@ for tool in python3 cargo cmake xcrun; do
     command -v "$tool" >/dev/null || { echo "Missing $tool. See README.md for prerequisites." >&2; exit 1; }
 done
 xcrun --find swiftc >/dev/null
+xcodebuild -version >/dev/null || { echo "Install full Xcode and select it under Xcode → Settings → Locations → Command Line Tools." >&2; exit 1; }
 dest="${1:-/Applications}"
 mkdir -p "$dest"
 [[ -w "$dest" ]] || { echo "Try ./scripts/install.sh \"\$HOME/Applications\"" >&2; exit 1; }
