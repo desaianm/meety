@@ -207,6 +207,6 @@ python3 scripts/test-signing.py
 
 Node is only needed for the editor checks. The signing check runs after building the app and verifies that changed builds preserve their certificate-bound identity.
 
-## Attribution and license
+## License
 
-GPL-3.0-only. Includes native capture code and an app icon derived from [Hyprnote](https://github.com/bahodirr/hyprnote), based on commit `1026f13c41a07c85c9695e34aa597f92003c809a`. The capture crate was extracted to avoid the parent app's unrelated dependencies, then adapted for bounded buffering and error handling. See [NOTICE.md](NOTICE.md), [the upstream notes](vendor/hypr-capture/UPSTREAM.md), and [LICENSE](LICENSE).
+Meety is licensed under [GPLv3](LICENSE). See [third-party notices](NOTICE.md) for the origins and modifications of the audio capture code and app icon.
