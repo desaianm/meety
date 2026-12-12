@@ -1,5 +1,7 @@
 # Meety
 
+**Free for noncommercial use.** Business, paid work and other commercial uses require [prior written permission](#license).
+
 Two offline English transcription apps for Apple silicon Macs running macOS 14.2 or later.
 
 | App | What it does |
@@ -7,7 +9,7 @@ Two offline English transcription apps for Apple silicon Macs running macOS 14.2
 | **Meetlocal** | Record meeting audio, take notes and search local transcripts. |
 | **Meety Dictate** | Hold right Option in a text field, speak, then release to insert text. |
 
-[Download both apps for Mac](https://github.com/desaianm/meety/releases/download/v0.2.0/Meety-0.2.0-apple-silicon.dmg) · [Release notes and SHA-256](https://github.com/desaianm/meety/releases/tag/v0.2.0) · [Build from source](#build-and-install)
+[Download both apps for Mac](https://github.com/desaianm/meety/releases/download/v0.3.0/Meety-0.3.0-apple-silicon.dmg) · [Release notes and SHA-256](https://github.com/desaianm/meety/releases/tag/v0.3.0) · [Build from source](#build-and-install)
 
 ## Install the Mac download
 
@@ -41,7 +43,7 @@ Call detection indicates a possible call, not a guaranteed meeting: dictation an
 Requires an Apple silicon Mac running macOS 14.2 or later, Rust 1.91 or later, CMake, and full Xcode with its command line tools selected. Python 3 is used for packaging, and Swift for signing setup and the optional on-device title helper. The installed app has no Python or Node runtime dependency.
 
 ```sh
-git clone --branch v0.2.0 https://github.com/desaianm/meety.git
+git clone --branch v0.3.0 https://github.com/desaianm/meety.git
 cd meety
 ./scripts/install.sh
 open /Applications/Meetlocal.app
@@ -197,16 +199,12 @@ Recordings, archives, local reports, credentials, model weights, signing files a
 
 ## Checks
 
-```sh
-cargo fmt --check
-cargo clippy --all-targets --locked -- -D warnings
-cargo test --release --locked
-node scripts/test-ui.cjs
-python3 scripts/test-signing.py
-```
+Run `./scripts/test-mac.sh` with Node installed for lint, editor, shortcut, audio buffer and Rust tests. For the full suite, install Nano and set up signing first, then run `./scripts/test-mac.sh --full`. This includes speech recognition against the pinned transcribe.cpp speech sample, a read-only call sensor probe, disk image creation and signing checks.
 
-Node is only needed for the editor checks. The signing check runs after building the app and verifies that changed builds preserve their certificate-bound identity.
+For an explicit three-second hardware test, run `meetlocal check-inputs`. It opens the microphone and system input, then prints sample counts and rates without saving audio. macOS may request audio permissions.
 
 ## License
 
-Meety is licensed under [GPLv3](LICENSE). See [third-party notices](NOTICE.md) for the origins and modifications of the audio capture code and app icon.
+Copyright © 2026 Anmol Desai. The [Meety Noncommercial Use License](LICENSE) applies to the original software and artwork in this release. You may download, build and run it for your own noncommercial use. **Commercial use requires prior written permission from Anmol Desai**, including internal business use and paid client work. [Request permission](https://github.com/desaianm/meety/issues/new?title=Commercial%20license%20request) with a description of your intended use.
+
+The terms granted for earlier releases remain unchanged. See [third-party notices](NOTICE.md) for components and models licensed separately.

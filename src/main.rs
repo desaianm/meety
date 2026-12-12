@@ -1,6 +1,7 @@
 mod app;
 mod audio;
 mod call_detection;
+mod capture;
 mod cli;
 mod clipboard;
 mod mcp;

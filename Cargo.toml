@@ -8,10 +8,10 @@ cc = "1"
 [package]
 default-run = "meetlocal"
 name = "meetlocal"
-version = "0.2.0"
+version = "0.3.0"
 edition = "2021"
 description = "Offline macOS meeting transcripts with a native menu bar and agent CLI"
-license = "GPL-3.0-only"
+license-file = "LICENSE"
 rust-version = "1.91"
 
 [dependencies]
@@ -30,9 +30,7 @@ crc32c = "0.6"
 base64 = "0.22"
 
 [target.'cfg(target_os = "macos")'.dependencies]
-hypr-capture = { path = "vendor/hypr-capture" }
 tokio = { version = "1", features = ["rt", "time", "sync", "macros"] }
-futures-util = "0.3"
 tray-icon = { version = "0.26", default-features = false }
 tao = { version = "0.37", default-features = false, features = ["rwh_06"] }
 wry = { version = "0.57", default-features = false, features = ["os-webview"] }

@@ -23,6 +23,7 @@ for name in "Meetlocal.app" "Meety Dictate.app"; do
     fi
 done
 cp "packaging/Start Here.html" "$stage/"
+cp LICENSE "$stage/License.txt"
 ln -s /Applications "$stage/Applications"
 hdiutil create -quiet -ov -fs HFS+ -format UDZO -volname "Meety $version" -srcfolder "$stage" "dist/$image"
 hdiutil verify -quiet "dist/$image"

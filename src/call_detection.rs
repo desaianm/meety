@@ -227,9 +227,9 @@ mod tests {
     #[test]
     #[ignore = "read-only native sensor probe; no recording or permission request"]
     fn native_sensor_probe() {
-        let before = hypr_capture::microphone_permission();
-        let users = hypr_capture::other_microphone_users().unwrap();
-        let after = hypr_capture::microphone_permission();
+        let before = crate::audio::microphone_permission();
+        let users = crate::audio::other_microphone_users().unwrap();
+        let after = crate::audio::microphone_permission();
         assert_eq!(before, after);
         assert!(!users.contains(&std::process::id()));
         // Do not print process identities, app names, or user activity.

@@ -4,10 +4,10 @@
   <key>CFBundleName</key><string>Meety Dictate</string>
   <key>CFBundleIdentifier</key><string>local.meetlocal.dictate</string>
   <key>CFBundleExecutable</key><string>meety-dictate</string>
-  <key>CFBundleIconFile</key><string>Meetlocal.icns</string>
+  <key>CFBundleIconFile</key><string>Dictation.icns</string>
   <key>CFBundlePackageType</key><string>APPL</string>
-  <key>CFBundleShortVersionString</key><string>0.2.0</string>
-  <key>CFBundleVersion</key><string>2</string>
+  <key>CFBundleShortVersionString</key><string>0.3.0</string>
+  <key>CFBundleVersion</key><string>3</string>
   <key>LSMinimumSystemVersion</key><string>14.2</string>
   <key>LSUIElement</key><true/>
   <key>NSMicrophoneUsageDescription</key><string>Transcribe your voice locally when you start dictation.</string>

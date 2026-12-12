@@ -1,11 +1,9 @@
-# Attribution
+# Meety notices
 
-Meety includes code and artwork from the GPL v3 Hyprnote repository at <https://github.com/bahodirr/hyprnote>, commit `1026f13c41a07c85c9695e34aa597f92003c809a`.
+Copyright © 2026 Anmol Desai. The original software and icons in this distribution are covered by the [Meety Noncommercial Use License](LICENSE). The icon source is in `scripts/icons.swift`.
 
-- `vendor/hypr-capture/src/mic.rs`: adapted from `crates/audio/src/mic.rs`.
-- `vendor/hypr-capture/src/speaker.rs`: adapted from `crates/audio/src/speaker/macos.rs`.
-- `packaging/Meetlocal.icns`: the upstream `apps/desktop/src-tauri/icons/stable/icon.icns` asset.
+Third-party software retains its respective terms. The application bundles include the transcribe.cpp license and its third-party notices in `Contents/Resources/transcribe-licenses.txt`. Rust dependency versions and sources are recorded in `Cargo.lock`. The optional downloaded models are separate from the disk image.
 
-The original GPL v3 license is included both at the repository root and within the vendored crate. Changes to the capture code are described in `vendor/hypr-capture/UPSTREAM.md`. The icon is included as source artwork so the app can be built without a separate Hyprnote checkout.
-
-The app also depends on Moonshine and other third-party Rust libraries. Their source locations and pinned versions are recorded in `Cargo.toml` and `Cargo.lock`.
+- [transcribe.cpp](https://github.com/handy-computer/transcribe.cpp) provides local Nano inference.
+- [Cohere Transcribe 2 Nano](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano) is downloaded as [Q8 GGUF weights](https://huggingface.co/handy-computer/cohere-transcribe-2.0-nano-gguf).
+- [Moonshine](https://github.com/moonshine-ai/moonshine) and [moonshine-rs](https://github.com/ghchinoy/moonshine-rs) provide optional fallback transcription.

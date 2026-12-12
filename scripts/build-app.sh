@@ -19,7 +19,8 @@ cp "$target_root/release/$binary" "$app/Contents/MacOS/"
 # Remove native debug paths before signing the final executable.
 xcrun strip -S -x "$app/Contents/MacOS/$binary"
 cp "packaging/$plist.plist" "$app/Contents/Info.plist"
-cp packaging/Meetlocal.icns LICENSE NOTICE.md "$app/Contents/Resources/"
+if [[ "$binary" == meetlocal ]]; then icon=Meetlocal; else icon=Dictation; fi
+cp "packaging/$icon.icns" LICENSE NOTICE.md "$app/Contents/Resources/"
 # Bundle the notices from the exact native runtime Cargo resolved.
 cargo metadata --locked --offline --format-version=1 --filter-platform aarch64-apple-darwin | python3 -c '
 import json, sys

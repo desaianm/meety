@@ -1,7 +1,6 @@
+use crate::capture::{authorize, Input};
 use crate::resample::{Resampler, RATE};
 use anyhow::{bail, Context, Result};
-use futures_util::StreamExt;
-use hypr_capture::{AsyncSource, MicInput, SpeakerInput};
 use std::{
     fs::File,
     io::BufWriter,
@@ -83,6 +82,50 @@ impl Track {
         Ok(())
     }
 }
+fn drain(input: &mut Input, track: &mut Track, started: Instant) -> Result<()> {
+    let rate = input.rate;
+    loop {
+        let packet = input.read()?;
+        if packet.is_empty() {
+            return Ok(());
+        }
+        let position = if track.packets == 0 {
+            (started.elapsed().as_secs_f64() - packet.len() as f64 / rate).max(0.)
+        } else {
+            track.written as f64 / RATE as f64
+        };
+        track.append(packet, rate, position)?;
+    }
+}
+
+pub fn microphone_permission() -> &'static str {
+    extern "C" {
+        fn meety_mic_access(request: bool) -> i32;
+    }
+    match unsafe { meety_mic_access(false) } {
+        0 => "not_determined",
+        1 => "restricted",
+        2 => "denied",
+        3 => "authorized",
+        _ => "unavailable",
+    }
+}
+
+pub fn other_microphone_users() -> Result<Vec<u32>> {
+    extern "C" {
+        fn meety_input_users(out: *mut i32, capacity: u32) -> i32;
+    }
+    let mut pids = [0; 1024];
+    let n = unsafe { meety_input_users(pids.as_mut_ptr(), pids.len() as u32) };
+    if n < 0 {
+        bail!("Microphone activity unavailable");
+    }
+    let mut users: Vec<_> = pids[..n as usize].iter().map(|&p| p as u32).collect();
+    users.sort_unstable();
+    users.dedup();
+    Ok(users)
+}
+
 struct Tracks {
     microphone: Track,
     system: Track,
@@ -111,51 +154,37 @@ impl Capture {
                     .build()?;
                 runtime.block_on(async {
                     tokio::select! {
-                        result=hypr_capture::request_microphone_permission()=>result?,
+                        result=authorize()=>result?,
                         _=stopped.changed()=>bail!("Recording startup cancelled"),
                     }
-                    if *stopped.borrow(){bail!("Recording startup cancelled");}
-                    // Finish permission prompts before either source produces
-                    // samples, avoiding queue overflow during first-use setup.
-                    let speaker=SpeakerInput::new().context("Allow Meetlocal to capture system audio in macOS Privacy & Security")?;
-                    if *stopped.borrow(){bail!("Recording startup cancelled");}
-                    let mic=MicInput::new(None)?;
-                    if *stopped.borrow(){bail!("Recording startup cancelled");}
-                    let system=speaker.stream()?;
-                    system.check_format()?;
-                    if *stopped.borrow(){bail!("Recording startup cancelled");}
-                    // Aggregate-device startup can wait on a first-use system
-                    // audio prompt. Start the microphone only after that wait,
-                    // so its bounded input queue cannot fill during setup.
-                    let microphone=mic.stream()?;
-                    let mic_rate=microphone.sample_rate();
-                    let mic_errors=microphone.errors();
-                    let mut microphone=microphone.ready_chunks(480);
-                    let mut system=system.ready_chunks(480);
-                    let started=Instant::now();
-                    let mut format_check=tokio::time::interval(std::time::Duration::from_millis(500));
-                    let _=ready.send(Ok(started));
+                    if *stopped.borrow() {
+                        bail!("Recording startup cancelled");
+                    }
+                    let mut system = Input::open(true)?;
+                    if *stopped.borrow() {
+                        bail!("Recording startup cancelled");
+                    }
+                    let mut mic = Input::open(false)?;
+                    let started = Instant::now();
+                    let mut tick = tokio::time::interval(std::time::Duration::from_millis(12));
+                    let _ = ready.send(Ok(started));
                     loop {
-                        tokio::select! {
+                        let finishing = tokio::select! {
                             biased;
-                            _=stopped.changed()=>break,
-                            _=format_check.tick()=>system.get_ref().check_format()?,
-                            data=microphone.next()=>{
-                                let samples=data.context("Microphone stream ended")?;
-                                let mut t=shared.lock().unwrap();
-                                let position=if t.microphone.packets==0 { (started.elapsed().as_secs_f64()-samples.len() as f64/mic_rate as f64).max(0.0) }else{t.microphone.written as f64/RATE as f64};
-                                t.microphone.append(&samples,mic_rate as f64,position).context("Microphone capture failed")?;
-                                if let Some(error)=mic_errors.lock().unwrap().clone(){bail!("{error}");}
-                            },
-                            data=system.next()=>{
-                                let samples=data.context("System audio stream ended; audio may have overflowed")?;
-                                let rate=system.get_ref().sample_rate();
-                                let mut t=shared.lock().unwrap();
-                                let position=if t.system.packets==0 { (started.elapsed().as_secs_f64()-samples.len() as f64/rate).max(0.0) }else{t.system.written as f64/RATE as f64};
-                                t.system.append(&samples,rate,position).context("System audio capture failed")?;
-                            },
+                            _=stopped.changed()=>true,
+                            _=tick.tick()=>false,
+                        };
+                        let mut tracks = shared.lock().unwrap();
+                        drain(&mut mic, &mut tracks.microphone, started)
+                            .context("Microphone capture failed")?;
+                        drain(&mut system, &mut tracks.system, started)
+                            .context("System audio capture failed")?;
+                        if finishing {
+                            break;
                         }
-                        if started.elapsed().as_secs()>=8*3600 {bail!("Eight-hour recording limit reached. Audio retained.");}
+                        if started.elapsed().as_secs() >= 8 * 3600 {
+                            bail!("Eight-hour recording limit reached. Audio retained.");
+                        }
                     }
                     Ok(())
                 })
@@ -222,6 +251,30 @@ impl Drop for Capture {
         }
     }
 }
+/// Explicit hardware diagnostic. No writer, archive entry, or transcription.
+pub fn check_inputs() -> Result<serde_json::Value> {
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            authorize().await?;
+            let mut system = Input::open(true)?;
+            let mut mic = Input::open(false)?;
+            let mut microphone_frames = 0;
+            let mut system_frames = 0;
+            let start = Instant::now();
+            while start.elapsed() < std::time::Duration::from_secs(3) {
+                tokio::time::sleep(std::time::Duration::from_millis(12)).await;
+                microphone_frames += mic.read()?.len();
+                system_frames += system.read()?.len();
+            }
+            Ok(
+                serde_json::json!({"microphone_frames":microphone_frames,"microphone_rate":mic.rate,
+            "system_frames":system_frames,"system_rate":system.rate}),
+            )
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -41,7 +41,7 @@ struct State {
 }
 impl State {
     fn json(&self) -> Value {
-        json!({"app_running":true,"menu_bar_ready":self.menu_bar_ready,"preparing":self.preparing,"microphone_permission":hypr_capture::microphone_permission(),"recording":self.active.is_some(),"meeting_id":self.active,"elapsed_seconds":self.elapsed,"transcribing":self.transcribing,"audio":self.metrics,"error":self.error,"call_detection":{ "enabled":self.call_detection.enabled,"possible_call":self.call_detection.possible_call&&!self.preparing&&self.active.is_none()&&!self.transcribing,"unavailable":self.call_detection.unavailable}})
+        json!({"app_running":true,"menu_bar_ready":self.menu_bar_ready,"preparing":self.preparing,"microphone_permission":crate::audio::microphone_permission(),"recording":self.active.is_some(),"meeting_id":self.active,"elapsed_seconds":self.elapsed,"transcribing":self.transcribing,"audio":self.metrics,"error":self.error,"call_detection":{ "enabled":self.call_detection.enabled,"possible_call":self.call_detection.possible_call&&!self.preparing&&self.active.is_none()&&!self.transcribing,"unavailable":self.call_detection.unavailable}})
     }
 }
 struct Request {
@@ -136,7 +136,7 @@ pub fn run(p: Paths) -> Result<()> {
             // Query only metadata, never open a microphone or process tap.
             let enabled = sensor_monitor.lock().unwrap().status().enabled;
             if enabled {
-                let activity = hypr_capture::other_microphone_users().map_err(|_| ());
+                let activity = crate::audio::other_microphone_users().map_err(|_| ());
                 let busy = {
                     let s = sensor_state.lock().unwrap();
                     s.preparing || s.active.is_some() || s.transcribing

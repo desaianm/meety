@@ -86,6 +86,8 @@ enum Command {
     Mcp,
     /// Show app, model and data paths; never records audio.
     Doctor,
+    /// Count microphone and system audio frames for three seconds without saving audio.
+    CheckInputs,
     /// Print agent registration commands; makes no configuration changes.
     AgentSetup,
 }
@@ -123,6 +125,7 @@ pub fn run() -> Result<()> {
     let cli = Cli::parse();
     let p = Paths::new(cli.data_dir)?;
     match cli.command.unwrap_or(Command::App) {
+        Command::CheckInputs => print_json(&crate::audio::check_inputs()?)?,
         Command::App => app::run(p)?,
         Command::NanoWorker { id } => print_json(&transcribe::nano_worker(&p, &p.resolve(&id)?)?)?,
         Command::Start { title } => print_json(&app::request(

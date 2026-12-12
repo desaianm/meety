@@ -5,8 +5,8 @@ mod nano;
 mod resample;
 
 use anyhow::{ensure, Context, Result};
-use futures_util::StreamExt;
-use hypr_capture::{AsyncSource, MicInput};
+#[path = "../capture.rs"]
+mod capture;
 use resample::{Resampler, RATE};
 use std::{
     cell::RefCell,
@@ -100,17 +100,11 @@ fn recognize(samples: &[f32]) -> Result<String> {
 async fn record(mut stop: oneshot::Receiver<bool>) -> Result<Option<Vec<f32>>> {
     tokio::select! {
         _ = &mut stop => return Ok(None),
-        permission = hypr_capture::request_microphone_permission() => permission?,
+        permission = capture::authorize() => permission?,
     }
-    let mic = MicInput::new(None)?;
-    let stream = mic.stream()?;
-    let rate = stream.sample_rate();
-    ensure!(
-        (8000..=192000).contains(&rate),
-        "Invalid microphone sample rate"
-    );
-    let errors = stream.errors();
-    let mut chunks = stream.ready_chunks(480);
+    let mut mic = capture::Input::open(false)?;
+    let rate = mic.rate;
+    let mut tick = tokio::time::interval(Duration::from_millis(12));
     let mut converter = Resampler::default();
     let mut samples = Vec::new();
     let deadline = tokio::time::sleep(Duration::from_secs(120));
@@ -119,12 +113,15 @@ async fn record(mut stop: oneshot::Receiver<bool>) -> Result<Option<Vec<f32>>> {
     while samples.len() < LIMIT {
         tokio::select! {
             biased;
-            finish = &mut stop => return Ok(finish.unwrap_or(false).then_some(samples)),
+            finish = &mut stop => {
+                if !finish.unwrap_or(false) {return Ok(None);}
+                samples.extend(converter.process(mic.read()?,rate));
+                break;
+            },
             _ = &mut deadline => break,
-            chunk = chunks.next() => {
-                let chunk = chunk.context("Microphone disconnected")?;
-                if let Some(e) = errors.lock().unwrap().as_ref() { anyhow::bail!("{e}"); }
-                samples.extend(converter.process(&chunk,rate as f64));
+            _ = tick.tick() => {
+                let packet=mic.read()?;
+                if !packet.is_empty(){samples.extend(converter.process(packet,rate));}
             }
         }
     }
