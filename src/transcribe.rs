@@ -1,6 +1,6 @@
 use crate::{
-    audio::{Resampler, RATE},
     model::{self, Choice},
+    resample::{Resampler, RATE},
     store::{Paths, Segment},
 };
 use anyhow::{bail, Context, Result};

@@ -30,6 +30,7 @@ use tray_icon::{
 #[derive(Clone, Default)]
 struct State {
     menu_bar_ready: bool,
+    downloading: bool,
     active: Option<String>,
     preparing: bool,
     elapsed: u64,
@@ -308,7 +309,7 @@ pub fn run(p: Paths) -> Result<()> {
                         if model::ready(&p,choice){
                             state.lock().unwrap().error=model::select(&p,choice).err().map(|e|e.to_string());
                         }else{
-                            downloading=true;let p=p.clone();let done=download_done.clone();
+                            downloading=true;state.lock().unwrap().downloading=true;let p=p.clone();let done=download_done.clone();
                             std::thread::spawn(move||{let r=model::install(&p,choice).map_err(|e|format!("{e:#}"));let _=done.send(r);});
                         }
                     }
@@ -317,6 +318,9 @@ pub fn run(p: Paths) -> Result<()> {
                     else if snapshot.transcribing||downloading{state.lock().unwrap().error=Some("Wait for transcription or download before quitting".into());}
                     else{let _=fs::remove_file(&socket);*control_flow=ControlFlow::Exit;}
                 }
+            },
+            Event::UserEvent(UiEvent::Message(message)) if message["op"]=="download_nano"=>{
+                let _=ui_proxy.send_event(UiEvent::Menu(MenuEvent{id:nano.id().clone()}));
             },
             Event::UserEvent(UiEvent::Message(message))=>{
                 let p=p.clone();let state=state.clone();let tx=tx.clone();let proxy=ui_proxy.clone();let detection=detection.clone();
@@ -328,7 +332,7 @@ pub fn run(p: Paths) -> Result<()> {
         }
         if last_ui_update.elapsed()<Duration::from_millis(500){return;}
         last_ui_update=Instant::now();
-        if let Ok(result)=download_results.try_recv(){downloading=false;state.lock().unwrap().error=result.err();}
+        if let Ok(result)=download_results.try_recv(){downloading=false;let mut s=state.lock().unwrap();s.downloading=false;s.error=result.err();}
         let snapshot=state.lock().unwrap().clone();let choice=model::selected(&p);
         let possible_call=snapshot.call_detection.possible_call&&!snapshot.preparing&&snapshot.active.is_none()&&!snapshot.transcribing&&!downloading;
         call_hint.set_text(if possible_call{"Possible call detected · Start recording"}else if !snapshot.call_detection.enabled{"Call detection · Off"}else if snapshot.call_detection.unavailable{"Call detection · Unavailable"}else{"Call detection · Watching microphone"});
@@ -394,8 +398,15 @@ fn ui_request(
             Ok(state.lock().unwrap().json())
         }
         "status" => {
-            let mut status = state.lock().unwrap().json();
-            status["model"] = json!(model::selected(p));
+            let choice = model::selected(p);
+            let mut status = {
+                let s = state.lock().unwrap();
+                let mut value = s.json();
+                value["downloading"] = json!(s.downloading);
+                value
+            };
+            status["model"] = json!(choice);
+            status["needs_model"] = json!(!model::available(p, choice));
             Ok(status)
         }
         "copy_transcript" => {

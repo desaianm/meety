@@ -5,6 +5,8 @@ mod cli;
 mod clipboard;
 mod mcp;
 mod model;
+mod nano;
+mod resample;
 mod store;
 mod titles;
 mod transcribe;

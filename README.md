@@ -1,8 +1,22 @@
 # Meety
 
-Offline meeting notes and English transcription for macOS, built in Rust. Record your microphone and meeting audio, keep notes alongside the transcript, and let Claude Code or Codex read the local archive through a CLI or read-only MCP server.
+Two offline English transcription apps for Apple silicon Macs running macOS 14.2 or later.
 
-The desktop app and CLI currently retain their original names, **Meetlocal** and **`meetlocal`**. The app identifier stays stable so existing local installs can keep their macOS audio permissions.
+| App | What it does |
+| --- | --- |
+| **Meetlocal** | Record meeting audio, take notes and search local transcripts. |
+| **Meety Dictate** | Hold right Option in a text field, speak, then release to insert text. |
+
+[Download both apps for Mac](https://github.com/desaianm/meety/releases/download/v0.2.0/Meety-0.2.0-apple-silicon.dmg) · [Release notes and SHA-256](https://github.com/desaianm/meety/releases/tag/v0.2.0) · [Build from source](#build-and-install)
+
+## Install the Mac download
+
+1. Open the DMG and drag **both apps** into **Applications**. Eject the disk image. Quit older versions before replacing them.
+2. Open **Meetlocal** and click **Download Nano**. The apps share one 528 MB model. If you already use Moonshine, choose **Download & Use Cohere Nano** in the Meetlocal menu bar. You can switch back after installation.
+3. Open **Meety Dictate**. Choose **Allow Accessibility…** from its microphone menu and enable the app in System Settings. Grant microphone access when prompted. Meeting recording also needs system audio access.
+4. Click a text field, hold **right Option**, wait for **REC**, speak and release. Press **Esc** to cancel. [More about dictation](#dictate-into-another-mac-app).
+
+The download is locally signed without Apple notarization. Check the SHA-256 against the release before opening. If macOS blocks an app and you trust the download, follow [Apple’s Open Anyway instructions](https://support.apple.com/en-us/102445) for that app. Managed Macs may restrict this. No compiler, account or subscription is needed for the download.
 
 ## Features
 
@@ -27,17 +41,21 @@ Call detection indicates a possible call, not a guaranteed meeting: dictation an
 Requires an Apple silicon Mac running macOS 14.2 or later, Rust 1.91 or later, CMake, and Xcode Command Line Tools. Python 3 is used for packaging, and Swift for signing setup and the optional on-device title helper. The installed app has no Python or Node runtime dependency.
 
 ```sh
-git clone https://github.com/desaianm/meety.git
+git clone --branch v0.2.0 https://github.com/desaianm/meety.git
 cd meety
-python3 scripts/setup-signing.py
-./scripts/build-app.sh
-ditto dist/Meetlocal.app /Applications/Meetlocal.app
+./scripts/install.sh
+open /Applications/Meetlocal.app
+```
 
+Use **Download Nano** in Meetlocal before opening Meety Dictate. The installer builds and signs both apps on your Mac. It stops if either destination already exists. Move old app bundles aside before updating. Your meeting archive is stored separately. Use `./scripts/install.sh "$HOME/Applications"` for a user-only installation. To produce the disk image after signing setup, run `./scripts/package-mac.sh`.
+
+### Optional CLI and fallback model
+
+```sh
 mkdir -p "$HOME/.local/bin"
 ln -sfn /Applications/Meetlocal.app/Contents/MacOS/meetlocal "$HOME/.local/bin/meetlocal"
 meetlocal model install medium
-meetlocal model install nano
-open /Applications/Meetlocal.app
+meetlocal model use nano
 ```
 
 Add `$HOME/.local/bin` to your shell's `PATH` if necessary. Quit an existing installation before replacing its app bundle.
@@ -68,6 +86,24 @@ Closing the window leaves the menu bar app running. Choose **Open Meetlocal** fr
 New untitled meetings receive a topic title after transcription. On supported Macs with Apple Intelligence enabled, titles use Apple's on-device Foundation Models framework. Older or unavailable systems use a short extractive title from the transcript. Neither path uploads meeting text. Titles you edit yourself, including names passed explicitly through the CLI, are preserved.
 
 Use headphones to reduce microphone echo. Keep the laptop lid open when using the built-in microphone, or select an external input in System Settings → Sound → Input. Apple silicon laptops disconnect their built-in microphone in hardware when the lid is closed. See [Apple's documentation](https://support.apple.com/en-ca/guide/security/secbbd20b00b/web).
+
+## Dictate into another Mac app
+
+**Meety Dictate** is an optional menu bar companion. It can run while Meetlocal is closed. It shares the local Cohere Transcribe 2 Nano Q8 download and uses clean English output. After signing setup and `meetlocal model install nano`, build and launch it with
+
+```sh
+./scripts/build-dictation.sh
+ditto "dist/Meety Dictate.app" "/Applications/Meety Dictate.app"
+open "/Applications/Meety Dictate.app"
+```
+
+1. From the microphone menu choose **Allow Accessibility…** and enable **Meety Dictate** in System Settings. This lets the shortcut work across apps and lets Meety insert text.
+2. Click in a text field and hold down **right Option** by itself. Grant microphone access on first use. Wait for **REC** before speaking.
+3. Release **right Option** to insert the transcript at the cursor or replace the selection. A quick tap is ignored. **Esc**, another key, or a mouse click cancels recording. Clips finish automatically after two minutes.
+
+Keep the same field focused until the indicator clears. Password fields and controls that do not expose a standard text role to macOS are unsupported. If the field changes or refuses insertion, choose **Copy Dictation** from the microphone menu before starting another clip, then paste manually. Only this explicit copy changes the clipboard.
+
+Dictation captures the default microphone only. Audio stays in memory and is passed through a pipe to a local worker that exits after each clip. No dictation is added to meeting history. Meetlocal may show a possible call while another app, including Meety Dictate, uses the microphone.
 
 ## Vocabulary and meeting context
 

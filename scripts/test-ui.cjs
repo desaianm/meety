@@ -173,3 +173,15 @@ run(`api=fakeApi;list=async()=>{};renderDetail=t=>{selected=t;dirty=false;};
 
   console.log('Editor checks passed: autosave, navigation, retry, delete confirmation/cancel, active capture guard, empty library, transcript copy success/empty/error/navigation, title ownership and asynchronous title refresh.');
 })().catch(error => { console.error(error); process.exitCode = 1; });
+
+// A fresh install exposes setup until the model is available.
+run('lastState={needs_model:true};updateSetup()');
+assert.equal(elements.get('setup').hidden, false);
+let download;
+context.window.ipc = {postMessage: raw => { download = JSON.parse(raw); }};
+elements.get('download-nano').onclick();
+assert.equal(download.op, 'download_nano');
+run('lastState={needs_model:true,downloading:true};updateSetup()');
+assert.equal(elements.get('download-nano').disabled, true);
+run('lastState={needs_model:false};updateSetup()');
+assert.equal(elements.get('setup').hidden, true);

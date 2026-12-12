@@ -37,4 +37,4 @@ def sign(path, identifier):
 helper = app / "Contents/Resources/title-generator"
 if helper.is_file():
     sign(helper, "local.meetlocal.app.title-generator")
-sign(app, "local.meetlocal.app")
+sign(app, "local.meetlocal.dictate" if app.name == "Meety Dictate.app" else "local.meetlocal.app")
